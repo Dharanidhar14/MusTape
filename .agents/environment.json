@@ -1,0 +1,13 @@
+{
+  "install": "npm --prefix backend ci --no-audit --no-fund && npm --prefix frontend ci --no-audit --no-fund",
+  "terminals": [
+    {
+      "name": "backend",
+      "command": "npm --prefix backend run dev"
+    },
+    {
+      "name": "frontend",
+      "command": "npm --prefix frontend run dev"
+    }
+  ]
+}
