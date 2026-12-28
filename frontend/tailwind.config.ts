@@ -4,7 +4,8 @@ const config: Config = {
   content: [
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./lib/**/*.{js,ts,jsx,tsx,mdx}"
+    "./lib/**/*.{js,ts,jsx,tsx,mdx}",
+    "./hooks/**/*.{js,ts,jsx,tsx,mdx}"
   ],
   darkMode: ["class", '[data-theme="dark"]'],
   theme: {
@@ -35,12 +36,15 @@ const config: Config = {
       },
       fontFamily: {
         display: ["var(--font-display)", "Georgia", "serif"],
-        sans: ["var(--font-sans)", "Inter", "system-ui", "sans-serif"],
-        mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"]
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
+        hand: ["var(--font-hand)", "cursive"]
       },
       boxShadow: {
-        object: "0 26px 90px rgb(38 31 24 / 0.16)",
-        insetpaper: "inset 0 1px 0 rgb(255 255 255 / 0.55)"
+        object: "0 26px 80px rgb(38 31 24 / 0.16), 0 6px 20px rgb(38 31 24 / 0.08)",
+        insetpaper: "inset 0 1px 0 rgb(255 255 255 / 0.58)",
+        cassette:
+          "0 30px 60px -18px rgba(24, 17, 12, 0.34), 0 12px 24px -10px rgba(24, 17, 12, 0.22), 0 2px 4px rgba(24, 17, 12, 0.14)"
       },
       transitionTimingFunction: {
         gentle: "cubic-bezier(0.22, 1, 0.36, 1)"
