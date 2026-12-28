@@ -1,17 +1,23 @@
 {
   "name": "mustape-backend",
-  "version": "3.1.1",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "node --watch server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
-    "cors": "^2.8.5",
-    "express": "^4.21.2",
-    "express-rate-limit": "^8.6.2",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.0",
+    "file-type": "^22.4.0",
     "helmet": "^8.3.0",
-    "multer": "^2.0.2"
+    "multer": "^2.5.0",
+    "zod": "^4.6.7"
   }
 }

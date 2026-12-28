@@ -1,65 +1,114 @@
+import { cleanupUploadedFiles, verifyUploadedAudioFiles } from "../middleware/upload.js";
+import { resolveMediaMetadata } from "../services/spotifyService.js";
 import {
   createTapeFromDraft,
   deleteTapeByManagementToken,
   findTapeByManagementToken,
   findTapeByShareId,
+  previewMetaTape,
   publicTape,
+  submitTapeReply,
+  unlockTapeWithPasscode,
   updateTapeFromDraft
 } from "../services/tapeService.js";
 import { fail } from "../services/textService.js";
 
-export async function createTape(request, response, next) {
-  try {
-    const tape = await createTapeFromDraft(request.body.tape, request.files || []);
+function readUnlockGrant(request) {
+  return String(request.headers["x-unlock-grant"] || "").trim();
+}
 
-    // managementToken is returned ONLY in the creation response so the frontend
-    // can build the management URL. It is never returned again after this point.
+export async function createTape(request, response, next) {
+  const uploadedFiles = request.files || [];
+  try {
+    await verifyUploadedAudioFiles(uploadedFiles);
+    const { tape, managementToken } = await createTapeFromDraft(request.body.tape, uploadedFiles);
+
     response.status(201).json({
-      tape: publicTape(tape, request),
+      tape: publicTape(tape, { includeReply: true }),
       shareUrl: `/tape/${tape.shareId}`,
-      managementToken: tape.managementToken
+      managementToken
     });
   } catch (error) {
+    await cleanupUploadedFiles(uploadedFiles);
     next(error);
   }
 }
 
 export async function getTape(request, response, next) {
   try {
-    const tape = await findTapeByShareId(request.params.shareId);
+    const unlockGrant = readUnlockGrant(request);
+    const shouldCountOpen = request.query.count !== "0";
+    const tape = await findTapeByShareId(request.params.shareId, { countOpen: shouldCountOpen });
 
     if (!tape) fail("This tape could not be found.", 404);
 
-    // publicTape() always strips managementToken — receiver never sees it
-    response.json({ tape: publicTape(tape, request) });
+    response.setHeader("Cache-Control", "no-store");
+    response.json({ tape: publicTape(tape, { unlockGrant }) });
   } catch (error) {
     next(error);
   }
 }
 
-export async function updateTape(request, response, next) {
+export async function getTapePreview(request, response, next) {
   try {
-    const managementToken = request.headers["x-management-token"] || "";
-    const tape = await updateTapeFromDraft(
-      request.params.shareId,
-      managementToken,
-      request.body.tape,
-      request.files || []
-    );
+    const tape = await findTapeByShareId(request.params.shareId, { countOpen: false });
+    if (!tape) fail("This tape could not be found.", 404);
+    response.setHeader("Cache-Control", "public, max-age=60, s-maxage=300");
+    response.json({ preview: previewMetaTape(tape) });
+  } catch (error) {
+    next(error);
+  }
+}
 
+export async function unlockTape(request, response, next) {
+  try {
+    const passcode = String(request.body?.passcode || "");
+    const { tape, grant } = await unlockTapeWithPasscode(request.params.shareId, passcode);
+    response.setHeader("Cache-Control", "no-store");
     response.json({
-      tape: publicTape(tape, request),
-      shareUrl: `/tape/${tape.shareId}`
-      // managementToken is NOT returned on updates — it never changes
+      grant,
+      tape: publicTape(tape, { unlockGrant: grant })
     });
   } catch (error) {
     next(error);
   }
 }
 
+export async function replyToTape(request, response, next) {
+  try {
+    const unlockGrant = readUnlockGrant(request);
+    const reply = await submitTapeReply(request.params.shareId, request.body, unlockGrant);
+    response.status(201).json({ ok: true, reply });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateTape(request, response, next) {
+  const uploadedFiles = request.files || [];
+  try {
+    await verifyUploadedAudioFiles(uploadedFiles);
+    const managementToken = String(request.headers["x-management-token"] || "").trim();
+    const tape = await updateTapeFromDraft(
+      request.params.shareId,
+      managementToken,
+      request.body.tape,
+      uploadedFiles
+    );
+
+    response.json({
+      tape: publicTape(tape, { includeReply: true }),
+      shareUrl: `/tape/${tape.shareId}`
+    });
+  } catch (error) {
+    await cleanupUploadedFiles(uploadedFiles);
+    next(error);
+  }
+}
+
 export async function deleteTape(request, response, next) {
   try {
-    const managementToken = request.headers["x-management-token"] || "";
+    const managementToken = String(request.headers["x-management-token"] || "").trim();
     await deleteTapeByManagementToken(request.params.shareId, managementToken);
     response.json({ ok: true, message: "The tape has been destroyed." });
   } catch (error) {
@@ -67,18 +116,38 @@ export async function deleteTape(request, response, next) {
   }
 }
 
-// GET /api/manage/:managementToken
-// Returns a management-safe tape payload for populating the management page.
-// Strips managementToken from the response — the client already has it in the URL.
 export async function getManageTape(request, response, next) {
   try {
-    const token = request.params.managementToken || "";
-    const tape = await findTapeByManagementToken(token);
+    const headerToken = String(request.headers["x-management-token"] || "").trim();
+    const paramToken = String(request.params?.managementToken || "").trim();
+    const token = headerToken || paramToken;
 
+    if (paramToken && !headerToken) {
+      response.setHeader("Deprecation", "true");
+    }
+
+    const tape = await findTapeByManagementToken(token);
     if (!tape) fail("This management link could not be found or has expired.", 404);
 
-    // Return publicTape (which strips managementToken) — client already has the token
-    response.json({ tape: publicTape(tape, request) });
+    response.setHeader("Cache-Control", "no-store");
+    response.json({ tape: publicTape(tape, { includeReply: true }) });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function resolveMetadata(request, response, next) {
+  try {
+    const rawUrl = String(request.query.url || "").trim();
+    if (!rawUrl || rawUrl.length > 400) {
+      fail("Paste a valid Spotify or YouTube link.");
+    }
+    const metadata = await resolveMediaMetadata(rawUrl);
+    if (!metadata) {
+      fail("Only valid HTTPS Spotify track links, Spotify URIs, and YouTube links are supported.");
+    }
+    response.setHeader("Cache-Control", "public, max-age=3600");
+    response.json({ metadata });
   } catch (error) {
     next(error);
   }

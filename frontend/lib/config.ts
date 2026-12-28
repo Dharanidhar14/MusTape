@@ -40,17 +40,25 @@ export const appBaseUrl = publicUrl(
 
 export const clientConfig = {
   themeStorageKey: "mustape-theme",
+  draftStorageKey: "mustape-composer-draft-v4",
+  foleyStorageKey: "mustape-foley-enabled",
   maxSongs: 24,
-  maxUploadSizeMb: 25,
-  acceptedAudioExtensions: [".mp3", ".wav", ".m4a", ".ogg"],
+  maxUploadSizeMb: 15,
+  maxTotalUploadSizeMb: 60,
+  acceptedAudioExtensions: [".mp3", ".wav", ".m4a", ".ogg", ".webm"],
   acceptedAudioMimeTypes: [
     "audio/mpeg",
     "audio/mp3",
     "audio/wav",
     "audio/x-wav",
+    "audio/wave",
     "audio/mp4",
     "audio/m4a",
+    "audio/x-m4a",
     "audio/aac",
-    "audio/ogg"
+    "audio/ogg",
+    "audio/opus",
+    "audio/webm",
+    "video/webm"
   ]
 } as const;

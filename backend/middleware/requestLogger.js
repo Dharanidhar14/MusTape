@@ -1,13 +1,24 @@
 import crypto from "node:crypto";
 import { logger } from "../services/logger.js";
 
-const MANAGE_PREFIX = "/api/manage/";
+const isProd = process.env.NODE_ENV === "production";
 
 export function safePath(requestPath) {
-  if (requestPath.startsWith(MANAGE_PREFIX) && requestPath.length > MANAGE_PREFIX.length) {
-    return `${MANAGE_PREFIX}[redacted]`;
+  let pathOnly = String(requestPath || "").split("?")[0];
+  try {
+    pathOnly = decodeURIComponent(pathOnly);
+  } catch {
+    // Keep raw path if malformed encoding
   }
-  return requestPath;
+  pathOnly = pathOnly.replace(/\/+/g, "/");
+
+  if (/^\/api\/manage\/.+/.test(pathOnly)) {
+    return "/api/manage/[redacted]";
+  }
+  if (isProd && /^\/api\/tapes\/[^/]+/.test(pathOnly)) {
+    return pathOnly.replace(/^(\/api\/tapes\/)[^/]+/, "$1[redacted]");
+  }
+  return pathOnly;
 }
 
 export function requestLogger(request, response, next) {
